@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "allow": [
+      "WebFetch(domain:github.com)",
+      "mcp__blender__get_scene_info",
+      "mcp__blender__execute_blender_code",
+      "mcp__blender__get_viewport_screenshot",
+      "mcp__blender__get_hyper3d_status",
+      "mcp__blender__get_hunyuan3d_status",
+      "Bash(python3:*)",
+      "Bash(magick identify:*)",
+      "Bash(convert -identify:*)",
+      "Bash(pip3 install:*)",
+      "Bash(sips:*)",
+      "mcp__blender__generate_hunyuan3d_model",
+      "mcp__Claude_Preview__preview_start",
+      "mcp__blender__get_object_info"
+    ]
+  }
+}

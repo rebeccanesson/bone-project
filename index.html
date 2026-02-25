@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Long Bone Anatomy Explorer</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f1117;
+      color: #e8e8e8;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    header {
+      padding: 14px 24px;
+      background: #1a1d27;
+      border-bottom: 1px solid #2e3245;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    header h1 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: #ffffff;
+    }
+
+    header p {
+      font-size: 0.78rem;
+      color: #7a8099;
+      margin-top: 2px;
+    }
+
+    .main {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* 3D Viewport */
+    #canvas-container {
+      flex: 1;
+      position: relative;
+    }
+
+    canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    /* Hotspot dots */
+    .hotspot {
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #4a90e2;
+      border: 2px solid #ffffff;
+      cursor: pointer;
+      transform: translate(-50%, -50%);
+      transition: transform 0.15s, background 0.15s;
+      z-index: 10;
+      box-shadow: 0 0 8px rgba(74, 144, 226, 0.6);
+    }
+
+    .hotspot:hover,
+    .hotspot.active {
+      transform: translate(-50%, -50%) scale(1.4);
+      filter: brightness(1.25) saturate(1.15);
+      box-shadow: 0 0 14px rgba(255, 255, 255, 0.55) !important;
+    }
+
+    .hotspot.hidden { display: none; }
+
+    /* Hotspot label tooltip */
+    .hotspot-label {
+      position: absolute;
+      left: 18px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: rgba(20, 23, 35, 0.92);
+      color: #e8e8e8;
+      font-size: 0.7rem;
+      padding: 3px 7px;
+      border-radius: 4px;
+      white-space: nowrap;
+      pointer-events: none;
+      border: 1px solid #2e3245;
+    }
+
+    /* Info Panel */
+    #info-panel {
+      width: 300px;
+      background: #1a1d27;
+      border-left: 1px solid #2e3245;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+
+    #info-panel .panel-header {
+      padding: 18px 20px 14px;
+      border-bottom: 1px solid #2e3245;
+    }
+
+    #info-panel .panel-header h2 {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #7a8099;
+      margin-bottom: 8px;
+    }
+
+    #structure-name {
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: #ffffff;
+      min-height: 1.5em;
+    }
+
+    #structure-type {
+      font-size: 0.72rem;
+      margin-top: 4px;
+      padding: 2px 8px;
+      border-radius: 10px;
+      display: inline-block;
+      font-weight: 600;
+    }
+
+    .type-external { background: #1e3a5f; color: #4a90e2; }
+    .type-internal { background: #3a2a1e; color: #f5a623; }
+
+    #structure-description {
+      padding: 16px 20px;
+      font-size: 0.82rem;
+      line-height: 1.65;
+      color: #b0b8cc;
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    #structure-description p { margin-bottom: 10px; }
+
+    .placeholder {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      color: #3a3f55;
+      text-align: center;
+      padding: 30px;
+      gap: 12px;
+    }
+
+    .placeholder svg { opacity: 0.3; }
+    .placeholder p { font-size: 0.82rem; line-height: 1.6; }
+
+    /* Structure list */
+    #structure-list {
+      border-top: 1px solid #2e3245;
+      overflow-y: auto;
+      max-height: 240px;
+    }
+
+    #structure-list h3 {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #7a8099;
+      padding: 12px 20px 8px;
+    }
+
+    .structure-item {
+      padding: 8px 20px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.8rem;
+      border-left: 3px solid transparent;
+      transition: background 0.1s, border-color 0.1s;
+    }
+
+    .structure-item:hover { background: #232639; }
+    .structure-item.active {
+      background: #1e253a;
+      border-left-color: #4a90e2;
+      color: #ffffff;
+    }
+
+    .structure-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* Controls hint */
+    .controls-hint {
+      position: absolute;
+      bottom: 14px;
+      left: 14px;
+      font-size: 0.68rem;
+      color: #3a3f55;
+      pointer-events: none;
+      line-height: 1.7;
+    }
+
+    #loading {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0f1117;
+      flex-direction: column;
+      gap: 16px;
+      z-index: 20;
+    }
+
+    .spinner {
+      width: 36px;
+      height: 36px;
+      border: 3px solid #2e3245;
+      border-top-color: #4a90e2;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    #loading p { font-size: 0.82rem; color: #7a8099; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Long Bone Anatomy Explorer</h1>
+    <p>Click any marker to learn about that structure &nbsp;·&nbsp; Drag to rotate &nbsp;·&nbsp; Scroll to zoom</p>
+  </div>
+</header>
+
+<div class="main">
+  <div id="canvas-container">
+    <div id="loading">
+      <div class="spinner"></div>
+      <p>Loading bone model…</p>
+    </div>
+    <div class="controls-hint">
+      Left drag · rotate &nbsp;|&nbsp; Right drag · pan &nbsp;|&nbsp; Scroll · zoom
+    </div>
+  </div>
+
+  <div id="info-panel">
+    <div class="panel-header">
+      <h2>Selected Structure</h2>
+      <div id="structure-name">
+        <div class="placeholder">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/>
+            <line x1="12" y1="16" x2="12.01" y2="16"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+    <div id="structure-description">
+      <div class="placeholder">
+        <p>Click a blue marker on the bone model to learn about that anatomical structure.</p>
+      </div>
+    </div>
+    <div id="structure-list">
+      <h3>All Structures</h3>
+    </div>
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.163.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.163.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ── Anatomical data ─────────────────────────────────────────────────────────
+const ANATOMY = {
+  Proximal_Epiphysis: {
+    label: "Proximal Epiphysis",
+    type: "external",
+    color: '#edddbc',
+    description: `<p>The <strong>proximal epiphysis</strong> is the upper, wider end of the long bone. In the tibia, this forms the tibial plateau — the broad, flat surface that articulates with the femur to form the knee joint.</p><p>The epiphyses develop from secondary ossification centers and are initially separated from the diaphysis by cartilaginous growth plates.</p>`
+  },
+  Articular_Cartilage: {
+    label: "Articular Cartilage",
+    type: "external",
+    color: '#bfd8f2',
+    description: `<p><strong>Articular cartilage</strong> is a thin layer of hyaline cartilage covering the joint surfaces of the epiphyses. It provides a smooth, low-friction surface that absorbs shock and allows fluid movement between bones.</p><p>Unlike bone, articular cartilage has no blood vessels or nerves, making it slow to heal when damaged.</p>`
+  },
+  Cancellous_Bone: {
+    label: "Cancellous (Spongy) Bone",
+    type: "internal",
+    color: '#d6c6a0',
+    description: `<p><strong>Cancellous bone</strong>, also called spongy or trabecular bone, forms the interior of the epiphyses. Its honeycomb lattice of trabeculae (bony struts) provides strength while keeping weight low.</p><p>The open spaces within the trabeculae are filled with red bone marrow, making the epiphyses important sites of blood cell production.</p>`
+  },
+  Red_Marrow_Cavities: {
+    label: "Red Marrow Cavities",
+    type: "internal",
+    color: '#b72626',
+    description: `<p><strong>Red bone marrow</strong> fills the spaces within cancellous bone in the epiphyses. It is the primary site of <em>hematopoiesis</em> — the production of red blood cells, white blood cells, and platelets.</p><p>In adults, red marrow is mainly found in flat bones and the epiphyses of long bones; the shaft contains yellow marrow instead.</p>`
+  },
+  Epiphyseal_Line: {
+    label: "Epiphyseal Line",
+    type: "external",
+    color: '#d1e093',
+    description: `<p>The <strong>epiphyseal line</strong> (also called the metaphysis) marks the boundary between the epiphysis and diaphysis. In growing individuals this is the <em>epiphyseal plate</em> (growth plate) — a layer of hyaline cartilage where bone elongation occurs.</p><p>After skeletal maturity the cartilage ossifies, leaving only a faint line visible on X-rays.</p>`
+  },
+  Compact_Bone: {
+    label: "Compact Bone",
+    type: "internal",
+    color: '#ccba93',
+    description: `<p><strong>Compact bone</strong> (cortical bone) forms the dense, hard outer shell of the diaphysis. It is organized into cylindrical units called <em>osteons</em> (Haversian systems), each containing a central canal carrying blood vessels and nerves surrounded by concentric rings of mineralized matrix (lamellae).</p><p>Compact bone provides the structural strength needed to withstand bending and twisting forces.</p>`
+  },
+  Periosteum: {
+    label: "Periosteum",
+    type: "external",
+    color: '#e59999',
+    description: `<p>The <strong>periosteum</strong> is the tough fibrous membrane covering the outer surface of the bone (except at articular surfaces). It contains osteoblasts (bone-forming cells) and osteoclasts, playing a key role in bone growth, repair, and remodeling.</p><p>The periosteum is richly supplied with blood vessels and sensory nerves — which is why bone fractures and periosteal injuries are so painful.</p>`
+  },
+  Diaphysis: {
+    label: "Diaphysis",
+    type: "external",
+    color: '#edddbc',
+    description: `<p>The <strong>diaphysis</strong> is the long cylindrical shaft of the bone, making up the majority of the bone's length. It is composed primarily of compact bone arranged in a hollow cylinder — a design that maximizes strength while minimizing weight.</p><p>The hollow interior (medullary cavity) is lined by the endosteum and filled with yellow marrow in adults.</p>`
+  },
+  Medullary_Cavity: {
+    label: "Medullary Cavity",
+    type: "internal",
+    color: '#eacc51',
+    description: `<p>The <strong>medullary cavity</strong> (marrow cavity) is the hollow space running through the center of the diaphysis. Its tubular design gives the bone excellent resistance to bending stresses for minimal material cost.</p><p>In adults, it contains yellow bone marrow (mostly adipose tissue). In cases of severe blood loss, the body can convert yellow marrow back to red marrow to increase blood cell production.</p>`
+  },
+  Endosteum: {
+    label: "Endosteum",
+    type: "internal",
+    color: '#d88c33',
+    description: `<p>The <strong>endosteum</strong> is a thin cellular membrane lining the inner surface of the medullary cavity and the surfaces of the trabecular spaces in spongy bone. It contains osteoblasts and osteoclasts involved in bone remodeling.</p><p>Like the periosteum, the endosteum is active in bone repair following fractures.</p>`
+  },
+  Yellow_Marrow: {
+    label: "Yellow Marrow",
+    type: "internal",
+    color: '#eacc51',
+    description: `<p><strong>Yellow bone marrow</strong> is found in the medullary cavity of the diaphysis in adult long bones. It consists primarily of adipocytes (fat cells) and serves as an energy reserve for the body.</p><p>During childhood, this space is filled with red marrow. As the skeleton matures, red marrow is progressively replaced by yellow marrow in the long bone shafts.</p>`
+  },
+  Distal_Epiphysis: {
+    label: "Distal Epiphysis",
+    type: "external",
+    color: '#edddbc',
+    description: `<p>The <strong>distal epiphysis</strong> is the lower, wider end of the long bone. In the tibia, it articulates with the talus of the foot to form the ankle joint. The medial malleolus — the bony bump on the inside of your ankle — is part of the distal tibial epiphysis.</p><p>Like the proximal epiphysis, it contains cancellous bone filled with red marrow and is covered by articular cartilage at its joint surfaces.</p>`
+  },
+};
+
+const typeColors = { external: '#4a90e2', internal: '#f5a623' };
+
+// ── Three.js setup ───────────────────────────────────────────────────────────
+const container = document.getElementById('canvas-container');
+const renderer  = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.setClearColor(0x0f1117);
+renderer.shadowMap.enabled = true;
+container.appendChild(renderer.domElement);
+
+const scene  = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, 1, 0.01, 100);
+camera.position.set(3, 1.5, 3);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.07;
+controls.minDistance = 1.5;
+controls.maxDistance = 12;
+
+// Lighting
+const ambient = new THREE.AmbientLight(0xffffff, 0.5);
+scene.add(ambient);
+
+const key = new THREE.DirectionalLight(0xfff5e8, 1.8);
+key.position.set(4, 6, 4);
+key.castShadow = true;
+scene.add(key);
+
+const fill = new THREE.DirectionalLight(0xd0e8ff, 0.6);
+fill.position.set(-4, 2, -2);
+scene.add(fill);
+
+const rim = new THREE.DirectionalLight(0xffffff, 0.4);
+rim.position.set(0, -3, -4);
+scene.add(rim);
+
+// ── Load GLB ─────────────────────────────────────────────────────────────────
+const hotspotEls  = [];   // DOM elements
+const hotspotData = [];   // { worldPos, key }
+let   activeKey   = null;
+
+new GLTFLoader().load('./bone.glb', (gltf) => {
+  const model = gltf.scene;
+
+  // Center the model
+  const box    = new THREE.Box3().setFromObject(model);
+  const center = box.getCenter(new THREE.Vector3());
+  model.position.sub(center);
+  scene.add(model);
+
+  // Set orbit target to model center
+  controls.target.set(0, 0, 0);
+  controls.update();
+
+  // Gather anchor empties (non-mesh objects with matching names)
+  model.traverse((child) => {
+    if (child.isMesh) {
+      child.receiveShadow = true;
+      child.castShadow    = true;
+    }
+
+    const data = ANATOMY[child.name];
+    if (!data) return;
+
+    // Get world position of this anchor
+    const worldPos = new THREE.Vector3();
+    child.getWorldPosition(worldPos);
+
+    // Create DOM hotspot
+    const dot = document.createElement('div');
+    dot.className = 'hotspot';
+    dot.title = data.label;
+    dot.style.background = data.color;
+    dot.style.boxShadow  = `0 0 8px ${data.color}99`;
+
+    const lbl = document.createElement('span');
+    lbl.className = 'hotspot-label';
+    lbl.textContent = data.label;
+    dot.appendChild(lbl);
+
+    dot.addEventListener('click', () => selectStructure(child.name));
+    container.appendChild(dot);
+
+    hotspotEls.push(dot);
+    hotspotData.push({ worldPos, key: child.name, dot });
+  });
+
+  buildStructureList();
+  document.getElementById('loading').style.display = 'none';
+}, undefined, (err) => {
+  console.error(err);
+  document.getElementById('loading').innerHTML =
+    '<p style="color:#e55">Failed to load bone model.</p>';
+});
+
+// ── Info panel ────────────────────────────────────────────────────────────────
+function selectStructure(key) {
+  activeKey = key;
+  const data = ANATOMY[key];
+
+  document.getElementById('structure-name').textContent = data.label;
+
+  const typeEl = document.getElementById('structure-type');
+  if (typeEl) typeEl.remove();
+  const badge = document.createElement('div');
+  badge.id = 'structure-type';
+  badge.className = `structure-type type-${data.type}`;
+  badge.textContent = data.type === 'external' ? 'External / Surface' : 'Internal Structure';
+  document.querySelector('.panel-header').appendChild(badge);
+
+  document.getElementById('structure-description').innerHTML = data.description;
+
+  // Update hotspot active states
+  hotspotData.forEach(h => {
+    h.dot.classList.toggle('active', h.key === key);
+  });
+
+  // Update list active states
+  document.querySelectorAll('.structure-item').forEach(el => {
+    el.classList.toggle('active', el.dataset.key === key);
+  });
+}
+
+function buildStructureList() {
+  const list = document.getElementById('structure-list');
+  Object.entries(ANATOMY).forEach(([key, data]) => {
+    const item = document.createElement('div');
+    item.className = 'structure-item';
+    item.dataset.key = key;
+
+    const dot = document.createElement('div');
+    dot.className = 'structure-dot';
+    dot.style.background = data.color;
+
+    item.appendChild(dot);
+    item.appendChild(document.createTextNode(data.label));
+    item.addEventListener('click', () => selectStructure(key));
+    list.appendChild(item);
+  });
+}
+
+// ── Hotspot projection ────────────────────────────────────────────────────────
+const _vec = new THREE.Vector3();
+const _raycaster = new THREE.Raycaster();
+
+function updateHotspots() {
+  const W = container.clientWidth;
+  const H = container.clientHeight;
+
+  hotspotData.forEach(({ worldPos, dot }) => {
+    _vec.copy(worldPos).project(camera);
+
+    const x = ( _vec.x * 0.5 + 0.5) * W;
+    const y = (-_vec.y * 0.5 + 0.5) * H;
+
+    // Hide if behind camera
+    if (_vec.z > 1) { dot.classList.add('hidden'); return; }
+    dot.classList.remove('hidden');
+    dot.style.left = `${x}px`;
+    dot.style.top  = `${y}px`;
+  });
+}
+
+// ── Resize ────────────────────────────────────────────────────────────────────
+function onResize() {
+  const W = container.clientWidth;
+  const H = container.clientHeight;
+  renderer.setSize(W, H);
+  camera.aspect = W / H;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', onResize);
+onResize();
+
+// ── Render loop ───────────────────────────────────────────────────────────────
+function animate() {
+  requestAnimationFrame(animate);
+  controls.update();
+  renderer.render(scene, camera);
+  updateHotspots();
+}
+animate();
+</script>
+</body>
+</html>
